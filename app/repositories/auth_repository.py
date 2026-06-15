@@ -5,7 +5,7 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app.models.models import ProfileModel, UserSessionModel
+from app.models.models import AppRoleEnum, ProfileModel, UserRoleModel, UserSessionModel, UserTypeModel
 
 
 async def get_user_by_email(db: AsyncSession, email: str) -> ProfileModel | None:
@@ -20,6 +20,27 @@ async def get_user_by_email(db: AsyncSession, email: str) -> ProfileModel | None
         .where(func.lower(ProfileModel.email) == email.lower())
     )
     return result.scalar_one_or_none()
+
+
+async def get_customer_user_type(db: AsyncSession) -> UserTypeModel | None:
+    result = await db.execute(
+        select(UserTypeModel).where(
+            func.lower(UserTypeModel.name) == "customer",
+            UserTypeModel.kind == "customer",
+        )
+    )
+    return result.scalar_one_or_none()
+
+
+async def create_profile(db: AsyncSession, data: dict) -> ProfileModel:
+    profile = ProfileModel(**data)
+    db.add(profile)
+    await db.flush()
+    return profile
+
+
+async def add_role(db: AsyncSession, user_id: UUID, role: AppRoleEnum) -> None:
+    db.add(UserRoleModel(user_id=user_id, role=role))
 
 
 async def get_user_by_id(db: AsyncSession, user_id: UUID) -> ProfileModel | None:

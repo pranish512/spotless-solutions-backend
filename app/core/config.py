@@ -2,11 +2,15 @@ from functools import lru_cache
 from pathlib import Path
 from urllib.parse import quote_plus
 
+from dotenv import load_dotenv
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 BASE_DIR = Path(__file__).resolve().parents[2]
+ENV_FILE = BASE_DIR / ".env"
+
+load_dotenv(dotenv_path=ENV_FILE, override=False)
 
 
 class Config(BaseSettings):
@@ -14,8 +18,11 @@ class Config(BaseSettings):
 
     app_name: str = Field(default="Spotless Solutions API", validation_alias="APP_NAME")
     app_env: str = Field(default="development", validation_alias="APP_ENV")
+        
     debug: bool = Field(default=True, validation_alias="DEBUG")
     api_v1_prefix: str = Field(default="/api/v1", validation_alias="API_V1_PREFIX")
+    app_host: str = Field(default="localhost", validation_alias="APP_HOST")
+    app_port: int = Field(default=8000, validation_alias="APP_PORT")
 
     db_host: str = Field(default="localhost", validation_alias="DB_HOST")
     db_port: int = Field(default=5432, validation_alias="DB_PORT")
@@ -28,8 +35,17 @@ class Config(BaseSettings):
         validation_alias="BACKEND_CORS_ORIGINS",
     )
 
+    jwt_secret_key: str = Field(default="change-this-secret-key", validation_alias="JWT_SECRET_KEY")
+    jwt_algorithm: str = Field(default="HS256", validation_alias="JWT_ALGORITHM")
+    access_token_expire_minutes: int = Field(default=30, validation_alias="ACCESS_TOKEN_EXPIRE_MINUTES")
+    refresh_token_expire_days: int = Field(default=7, validation_alias="REFRESH_TOKEN_EXPIRE_DAYS")
+
+    log_file: Path = Field(default=BASE_DIR / "logs" / "spotless-debug.log", validation_alias="LOG_FILE")
+    log_max_bytes: int = Field(default=20 * 1024 * 1024, validation_alias="LOG_MAX_BYTES")
+    log_backup_count: int = Field(default=10, validation_alias="LOG_BACKUP_COUNT")
+
     model_config = SettingsConfigDict(
-        env_file=BASE_DIR / ".env",
+        env_file=ENV_FILE,
         env_file_encoding="utf-8",
         case_sensitive=False,
         extra="ignore",

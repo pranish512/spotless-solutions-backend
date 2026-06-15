@@ -6,6 +6,12 @@ class LoginRequest(BaseModel):
     password: str = Field(min_length=1)
 
 
+class RegisterRequest(BaseModel):
+    name: str = Field(min_length=1, max_length=255)
+    email: EmailStr
+    password: str = Field(min_length=8)
+
+
 class RefreshTokenRequest(BaseModel):
     refresh_token: str
 

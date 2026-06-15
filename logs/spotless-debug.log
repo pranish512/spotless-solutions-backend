@@ -1,0 +1,11 @@
+SpotlessSolutions: 2026-06-14 08:55:13,496 INFO Web input payload - request_id=7109a6c1-a5e7-4c47-b0fb-02a1aeb10b53 method=GET path=/ client=127.0.0.1 payload=None
+SpotlessSolutions: 2026-06-14 08:55:13,503 INFO Response status - request_id=7109a6c1-a5e7-4c47-b0fb-02a1aeb10b53 method=GET path=/ status_code=200 duration_ms=7.62
+SpotlessSolutions: 2026-06-14 09:04:47,753 INFO Web input payload - request_id=c049e8b6-d2df-4cbb-9f2b-39264b346bc8 method=GET path=/api/v1/health/db client=127.0.0.1 payload=None
+SpotlessSolutions: 2026-06-14 09:04:48,375 INFO Response status - request_id=c049e8b6-d2df-4cbb-9f2b-39264b346bc8 method=GET path=/api/v1/health/db status_code=200 duration_ms=625.98
+SpotlessSolutions: 2026-06-14 09:10:21,592 INFO RBAC access granted - user_id=admin-id email=admin@example.com screen=products action=delete reason=admin
+SpotlessSolutions: 2026-06-14 09:10:21,593 INFO RBAC access granted - user_id=staff-id email=staff@example.com screen=products action=read
+SpotlessSolutions: 2026-06-14 09:10:21,593 ERROR RBAC access denied - user_id=staff-id email=staff@example.com roles=['staff'] screen=products action=write - Error: Missing permission
+SpotlessSolutions: 2026-06-14 10:34:56,179 INFO Web-call method=GET path=/api/auth/me client=127.0.0.1 payload=None
+SpotlessSolutions: 2026-06-14 10:34:56,181 ERROR Authentication failed - Error: Invalid access token
+SpotlessSolutions: 2026-06-14 10:34:56,183 ERROR API HTTP error - method=GET path=/api/auth/me status_code=401 - Error: Invalid access token
+SpotlessSolutions: 2026-06-14 10:34:56,185 INFO Response status - request_id=f8ad3212-410c-4070-8f88-1b0b14ca953d method=GET path=/api/auth/me status_code=401 duration_ms=6.16
