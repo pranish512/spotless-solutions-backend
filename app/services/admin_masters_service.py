@@ -114,8 +114,22 @@ async def toggle_branch(db: AsyncSession, item_id: UUID, active: bool) -> dict:
     return await update_branch(db, item_id, BranchUpdate(status=status_value))
 
 
+NAVBAR_TAG_LIMIT = 3
+
+
+async def _assert_navbar_capacity(db: AsyncSession, exclude_id: UUID | None = None) -> None:
+    if await repo.count_navbar_tags(db, exclude_id=exclude_id) >= NAVBAR_TAG_LIMIT:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Only {NAVBAR_TAG_LIMIT} tags can be shown in the navbar. Turn one off first.",
+        )
+
+
 async def create_tag(db: AsyncSession, payload: TagCreate) -> dict:
-    item = await repo.create_tag(db, payload.model_dump())
+    data = payload.model_dump()
+    if data.get("show_in_navbar"):
+        await _assert_navbar_capacity(db)
+    item = await repo.create_tag(db, data)
     await db.commit()
     await db.refresh(item)
     return _dump(TagRead, item)
@@ -137,7 +151,10 @@ async def update_tag(db: AsyncSession, item_id: UUID, payload: TagUpdate) -> dic
     item = await repo.get_tag(db, item_id)
     if not item:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Tag not found")
-    _apply_updates(item, payload.model_dump(exclude_unset=True))
+    values = payload.model_dump(exclude_unset=True)
+    if values.get("show_in_navbar") is True and not item.show_in_navbar:
+        await _assert_navbar_capacity(db, exclude_id=item.id)
+    _apply_updates(item, values)
     await db.commit()
     await db.refresh(item)
     return _dump(TagRead, item)
@@ -153,6 +170,10 @@ async def delete_tag(db: AsyncSession, item_id: UUID) -> None:
 
 async def toggle_tag(db: AsyncSession, item_id: UUID, active: bool) -> dict:
     return await update_tag(db, item_id, TagUpdate(active=active))
+
+
+async def toggle_navbar(db: AsyncSession, item_id: UUID, show: bool) -> dict:
+    return await update_tag(db, item_id, TagUpdate(show_in_navbar=show))
 
 
 async def create_category(db: AsyncSession, payload: CategoryCreate) -> dict:

@@ -66,6 +66,7 @@ class AppScreenEnum(str, enum.Enum):
     user_types = "user_types"
     branches = "branches"
     staff = "staff"
+    services = "services"
     orders = "orders"
     reports = "reports"
     settings = "settings"
@@ -79,10 +80,14 @@ class CartStatusEnum(str, enum.Enum):
 
 class OrderStatusEnum(str, enum.Enum):
     pending = "pending"
+    confirmed = "confirmed"
+    accepted = "accepted"
     processing = "processing"
     dispatched = "dispatched"
+    out_for_delivery = "out_for_delivery"
     delivered = "delivered"
     cancelled = "cancelled"
+    rejected = "rejected"
     refunded = "refunded"
 
 
@@ -243,6 +248,33 @@ class UserSessionModel(Base):
 
 
 # ============================================================================
+# SERVICES
+# ============================================================================
+
+
+class ServiceModel(Base):
+    __tablename__ = "services"
+    __table_args__ = (
+        Index("idx_services_status", "status"),
+        Index("idx_services_sort_order", "sort_order"),
+        Index("idx_services_slug", "slug"),
+        {"schema": "public"},
+    )
+
+    id = Column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
+    name = Column(Text, unique=True, nullable=False)
+    slug = Column(Text, unique=True, nullable=False)
+    description = Column(Text, nullable=True)
+    image_path = Column(Text, nullable=True)
+    brochure_path = Column(Text, nullable=True)
+    brochure_original_name = Column(Text, nullable=True)
+    status = Column(UserStatus, nullable=False, server_default=text("'active'"))
+    sort_order = Column(Integer, nullable=False, server_default=text("0"))
+    created_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now())
+
+
+# ============================================================================
 # CATALOG
 # ============================================================================
 
@@ -274,6 +306,7 @@ class TagModel(Base):
     __tablename__ = "tags"
     __table_args__ = (
         Index("idx_tags_active", "active"),
+        Index("idx_tags_show_in_navbar", "show_in_navbar"),
         {"schema": "public"},
     )
 
@@ -282,6 +315,8 @@ class TagModel(Base):
     icon = Column(Text, nullable=True)
     color = Column(Text, nullable=True)
     active = Column(Boolean, nullable=False, server_default=text("true"))
+    # Up to 3 active tags flagged here surface in the customer navbar/footer.
+    show_in_navbar = Column(Boolean, nullable=False, server_default=text("false"))
     created_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
     updated_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now())
 
@@ -469,6 +504,7 @@ class AddressModel(Base):
     id = Column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
     user_id = Column(UUID(as_uuid=True), ForeignKey("public.user_profiles.id", ondelete="CASCADE"), nullable=False)
     label = Column(Text, nullable=True)
+    full_name = Column(Text, nullable=True)
     line1 = Column(Text, nullable=True)
     line2 = Column(Text, nullable=True)
     city = Column(Text, nullable=True)
@@ -506,13 +542,27 @@ class CartModel(Base):
     __tablename__ = "carts"
     __table_args__ = (
         Index("idx_carts_session_id", "session_id"),
+        Index("idx_carts_user_id", "user_id"),
+        Index(
+            "uq_carts_active_per_user",
+            "user_id",
+            unique=True,
+            postgresql_where=text("status = 'active' AND user_id IS NOT NULL"),
+        ),
+        Index(
+            "uq_carts_active_per_guest_session",
+            "session_id",
+            unique=True,
+            postgresql_where=text("status = 'active' AND user_id IS NULL AND session_id IS NOT NULL"),
+        ),
         {"schema": "public"},
     )
 
     id = Column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
-    user_id = Column(UUID(as_uuid=True), ForeignKey("public.user_profiles.id", ondelete="CASCADE"), unique=True, nullable=True)
+    user_id = Column(UUID(as_uuid=True), ForeignKey("public.user_profiles.id", ondelete="CASCADE"), nullable=True)
     session_id = Column(Text, nullable=True)
     status = Column(CartStatus, nullable=False, server_default=text("'active'"))
+    created_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
     updated_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now())
 
     profile = relationship("ProfileModel", back_populates="cart")
@@ -730,3 +780,43 @@ class ActivityLogModel(Base):
     action = Column(Text, nullable=False)
     diff = Column(JSONB, nullable=True)
     created_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
+
+
+# ============================================================================
+# CMS / CONTENT PAGES
+# ============================================================================
+
+
+class PolicyModel(Base):
+    """Single-record content pages keyed by slug (cookies-policy, about-us,
+    order-cancellation-policy, payment-and-security). `images` holds object-storage
+    relative paths for the About Us slideshow; other policies leave it empty."""
+
+    __tablename__ = "policies"
+    __table_args__ = (
+        Index("idx_policies_slug", "slug"),
+        {"schema": "public"},
+    )
+
+    id = Column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
+    slug = Column(Text, unique=True, nullable=False)
+    title = Column(Text, nullable=False)
+    content = Column(Text, nullable=True)
+    images = Column(ARRAY(Text), nullable=False, server_default=text("'{}'::text[]"))
+    created_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now())
+
+
+class ReachUsModel(Base):
+    """Single-record contact details shown on the public Reach Us page + footer."""
+
+    __tablename__ = "reach_us"
+    __table_args__ = ({"schema": "public"},)
+
+    id = Column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
+    email = Column(Text, nullable=True)
+    phone = Column(Text, nullable=True)
+    availability = Column(Text, nullable=True)
+    location = Column(Text, nullable=True)
+    created_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now())

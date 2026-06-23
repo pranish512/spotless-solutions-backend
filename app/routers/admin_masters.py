@@ -1,6 +1,6 @@
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, File, Query, UploadFile, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.dependencies import require_permission
@@ -18,6 +18,7 @@ from app.schemas.admin_masters import (
 )
 from app.services import admin_masters_service as service
 from app.utils.responses import list_response, success_response
+from app.utils.storage import IMAGE_EXTENSIONS, MAX_IMAGE_BYTES, get_public_url, save_upload
 
 router = APIRouter(prefix="/admin")
 
@@ -152,10 +153,26 @@ async def toggle_tag(item_id: UUID, active: bool, db: AsyncSession = Depends(get
     return success_response("Tag status updated successfully", data)
 
 
+@router.patch("/tags/{item_id}/navbar", dependencies=[Depends(require_permission(AppScreenEnum.tags, "write"))])
+async def toggle_tag_navbar(item_id: UUID, show: bool, db: AsyncSession = Depends(get_db)) -> dict:
+    data = await service.toggle_navbar(db, item_id, show)
+    return success_response("Tag navbar visibility updated successfully", data)
+
+
 @router.delete("/tags/{item_id}", dependencies=[Depends(require_permission(AppScreenEnum.tags, "delete"))])
 async def delete_tag(item_id: UUID, db: AsyncSession = Depends(get_db)) -> dict:
     await service.delete_tag(db, item_id)
     return success_response("Tag deleted successfully")
+
+
+@router.post(
+    "/categories/upload-icon",
+    dependencies=[Depends(require_permission(AppScreenEnum.categories, "write"))],
+)
+async def upload_category_icon(file: UploadFile = File(...)) -> dict:
+    """Upload a category icon to object storage; returns its stored path + public URL."""
+    rel_path, _ = await save_upload(file, "icons/categories", IMAGE_EXTENSIONS, MAX_IMAGE_BYTES)
+    return success_response("Icon uploaded successfully", {"path": rel_path, "url": get_public_url(rel_path)})
 
 
 @router.post(

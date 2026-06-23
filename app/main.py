@@ -6,11 +6,13 @@ from fastapi import HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 from app.core.config import get_config
 from app.core.logger import format_payload, logger
 from app.routers.api import api_router
+from app.utils.storage import ATTACHMENT_ROOT, ATTACHMENT_URL_PREFIX
 
 config = get_config()
 
@@ -25,6 +27,15 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
+)
+
+# Serve uploaded files (images, brochures) at /attachment/*.
+# Create the directory first so StaticFiles doesn't fail on a fresh checkout.
+ATTACHMENT_ROOT.mkdir(parents=True, exist_ok=True)
+app.mount(
+    f"/{ATTACHMENT_URL_PREFIX}",
+    StaticFiles(directory=str(ATTACHMENT_ROOT)),
+    name="attachment",
 )
 
 app.include_router(api_router)

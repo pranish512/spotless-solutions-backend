@@ -86,17 +86,24 @@ class ProductRead(BaseModel):
     name: str
     slug: str
     description: str | None
+    highlights: list[str] = []
     category_id: UUID | None
     product_type: ProductTypeEnum
     sku: str | None
     barcode: str | None
     manufacturer: str | None
+    hsn: str | None
     gst_percent: int
     actual_price: int
     selling_price: int
+    discount_percent: int
     quantity_available: int
     image: str | None
     video_demo: str | None
+    enable_rating: bool
+    show_rating: bool
+    avg_rating: float | None = 0
+    rating_count: int = 0
     active: bool
 
     model_config = ConfigDict(from_attributes=True)

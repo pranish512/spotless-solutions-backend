@@ -50,7 +50,14 @@ async def list_profiles(
     role: AppRoleEnum | None,
     kind: str | None,
 ) -> tuple[int, list[ProfileModel]]:
-    query = select(ProfileModel).options(selectinload(ProfileModel.roles), selectinload(ProfileModel.user_type))
+    # Eager-load every relationship _serialize_user touches (roles +
+    # screen_permissions). Missing screen_permissions here caused a MissingGreenlet
+    # lazy-load during serialization (the list 500'd while single-user get worked).
+    query = select(ProfileModel).options(
+        selectinload(ProfileModel.roles),
+        selectinload(ProfileModel.user_type),
+        selectinload(ProfileModel.screen_permissions),
+    )
     count_query = select(func.count()).select_from(ProfileModel)
     filters = []
     if kind:

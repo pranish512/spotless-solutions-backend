@@ -145,6 +145,22 @@ async def login(db: AsyncSession, payload: LoginRequest, request: Request) -> di
     user.last_loggedin = datetime.now(timezone.utc)
     await db.commit()
 
+    # Best-effort guest cart merge — if the client sent an X-Session-Id, fold
+    # any active guest cart for that session into the user's cart. Failure here
+    # must not break login.
+    session_id = request.headers.get("x-session-id")
+    if session_id and session_id.strip():
+        try:
+            from app.services.cart_service import merge_guest_cart_into_user
+            await merge_guest_cart_into_user(db, user_id=user.id, session_id=session_id.strip())
+            await db.commit()
+        except Exception as exc:
+            logger.warning(
+                "Guest cart merge failed user_id=%s sid=%s err=%s",
+                user.id, session_id, exc,
+            )
+            await db.rollback()
+
     logger.info(
         "User logged in successfully - email=%s user_id=%s roles=%s ip=%s",
         user.email,

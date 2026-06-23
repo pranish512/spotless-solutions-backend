@@ -55,6 +55,7 @@ class TagCreate(BaseModel):
     icon: str | None = None
     color: str | None = None
     active: bool = True
+    show_in_navbar: bool = False
 
 
 class TagUpdate(BaseModel):
@@ -62,6 +63,7 @@ class TagUpdate(BaseModel):
     icon: str | None = None
     color: str | None = None
     active: bool | None = None
+    show_in_navbar: bool | None = None
 
 
 class TagRead(BaseModel):
@@ -70,6 +72,7 @@ class TagRead(BaseModel):
     icon: str | None
     color: str | None
     active: bool
+    show_in_navbar: bool
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -100,5 +103,6 @@ class CategoryRead(BaseModel):
     parent_id: UUID | None
     sort_order: int
     active: bool
+    products_count: int = 0
 
     model_config = ConfigDict(from_attributes=True)

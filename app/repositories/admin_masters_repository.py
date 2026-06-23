@@ -3,7 +3,7 @@ from uuid import UUID
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.models import BranchModel, CategoryModel, TagModel, UserStatusEnum, UserTypeModel
+from app.models.models import BranchModel, CategoryModel, ProductModel, TagModel, UserStatusEnum, UserTypeModel
 
 
 def _page_offset(page: int, limit: int) -> int:
@@ -112,6 +112,13 @@ async def get_tag(db: AsyncSession, item_id: UUID) -> TagModel | None:
     return await db.get(TagModel, item_id)
 
 
+async def count_navbar_tags(db: AsyncSession, exclude_id: UUID | None = None) -> int:
+    query = select(func.count()).select_from(TagModel).where(TagModel.show_in_navbar.is_(True))
+    if exclude_id is not None:
+        query = query.where(TagModel.id != exclude_id)
+    return await db.scalar(query) or 0
+
+
 async def create_category(db: AsyncSession, data: dict) -> CategoryModel:
     item = CategoryModel(**data)
     db.add(item)
@@ -127,7 +134,13 @@ async def list_categories(
     active: bool | None,
     parent_id: UUID | None,
 ) -> tuple[int, list[CategoryModel]]:
-    query = select(CategoryModel)
+    # Per-category product count via a single grouped LEFT JOIN (no N+1).
+    products_count = func.count(ProductModel.id)
+    query = (
+        select(CategoryModel, products_count.label("products_count"))
+        .outerjoin(ProductModel, ProductModel.category_id == CategoryModel.id)
+        .group_by(CategoryModel.id)
+    )
     count_query = select(func.count()).select_from(CategoryModel)
     filters = []
     if search:
@@ -145,7 +158,11 @@ async def list_categories(
         .offset(_page_offset(page, limit))
         .limit(limit)
     )
-    return total or 0, list(result.scalars().all())
+    items: list[CategoryModel] = []
+    for category, count in result.all():
+        category.products_count = int(count or 0)  # non-mapped attr, read by CategoryRead
+        items.append(category)
+    return total or 0, items
 
 
 async def get_category(db: AsyncSession, item_id: UUID) -> CategoryModel | None:
