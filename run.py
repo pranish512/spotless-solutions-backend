@@ -8,5 +8,10 @@ if __name__ == "__main__":
         app="app.main:app",
         host=config.app_host,
         port=config.app_port,
-        reload=True  
+        reload=True,
+        # Trust X-Forwarded-Proto/Host from nginx so request.base_url reflects
+        # the caller-facing scheme (https:// in prod). Without this, asset URLs
+        # would come back as http://127.0.0.1 even when the browser hit https.
+        proxy_headers=True,
+        forwarded_allow_ips="*",
     )

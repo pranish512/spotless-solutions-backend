@@ -133,7 +133,9 @@ async def create_service(
     brochure_path = None
     brochure_original = None
     if image is not None and image.filename:
-        image_path, _ = await save_upload(image, SERVICE_IMAGE_SUBDIR, IMAGE_EXTENSIONS, MAX_IMAGE_BYTES)
+        image_path, _ = await save_upload(
+            image, SERVICE_IMAGE_SUBDIR, IMAGE_EXTENSIONS, MAX_IMAGE_BYTES
+        )
     if brochure is not None and brochure.filename:
         brochure_path, brochure_original = await save_upload(
             brochure, SERVICE_BROCHURE_SUBDIR, PDF_EXTENSIONS, MAX_PDF_BYTES
@@ -216,6 +218,8 @@ async def update_service(
 
     # Delete superseded files only after the row update commits cleanly so a
     # transactional failure can't strand the DB pointing at a missing file.
+    # delete_upload() is a no-op for data: URLs, so switching image storage
+    # to data URLs still cleans up any previously-stored filesystem image.
     if new_image_path and old_image and old_image != new_image_path:
         delete_upload(old_image)
     if (new_brochure_path or clear_brochure) and old_brochure:

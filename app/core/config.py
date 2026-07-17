@@ -18,9 +18,14 @@ class Config(BaseSettings):
 
     app_name: str = Field(default="Spotless Solutions API", validation_alias="APP_NAME")
     app_env: str = Field(default="development", validation_alias="APP_ENV")
-        
+
     debug: bool = Field(default=True, validation_alias="DEBUG")
     api_v1_prefix: str = Field(default="/api/v1", validation_alias="API_V1_PREFIX")
+
+    # Bind address for uvicorn. Set to "localhost" in dev, "0.0.0.0" (or the
+    # loopback if fronted by nginx) in prod — via .env only. Not used to build
+    # public URLs anymore — asset URLs are now returned relative to the API
+    # base and resolved against the caller's origin on the frontend.
     app_host: str = Field(default="localhost", validation_alias="APP_HOST")
     app_port: int = Field(default=8000, validation_alias="APP_PORT")
 

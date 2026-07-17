@@ -70,6 +70,13 @@ class AppScreenEnum(str, enum.Enum):
     orders = "orders"
     reports = "reports"
     settings = "settings"
+    # Content-management screens (previously all lumped under "settings").
+    cookies_policy = "cookies_policy"
+    about_us = "about_us"
+    order_cancellation = "order_cancellation"
+    payment_security = "payment_security"
+    reach_us = "reach_us"
+    offers = "offers"
 
 
 class CartStatusEnum(str, enum.Enum):
@@ -245,6 +252,27 @@ class UserSessionModel(Base):
     created_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
 
     profile = relationship("ProfileModel", back_populates="sessions")
+
+
+# ============================================================================
+# CONTENT — OFFERS (promotional top-banner strip)
+# ============================================================================
+
+
+class OfferModel(Base):
+    __tablename__ = "offers"
+    __table_args__ = (
+        Index("idx_offers_enabled_sort", "enabled", "sort_order"),
+        {"schema": "public"},
+    )
+
+    id = Column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
+    title = Column(Text, nullable=False)
+    description = Column(Text, nullable=True)
+    enabled = Column(Boolean, nullable=False, server_default=text("true"))
+    sort_order = Column(Integer, nullable=False, server_default=text("0"))
+    created_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now())
 
 
 # ============================================================================

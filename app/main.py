@@ -12,6 +12,7 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from app.core.config import get_config
 from app.core.logger import format_payload, logger
 from app.routers.api import api_router
+from app.utils.request_context import set_public_base_url
 from app.utils.storage import ATTACHMENT_ROOT, ATTACHMENT_URL_PREFIX
 
 config = get_config()
@@ -43,6 +44,13 @@ app.include_router(api_router)
 
 @app.middleware("http")
 async def request_log_middleware(request: Request, call_next):
+    # Capture the caller-facing origin so serializers can build absolute asset
+    # URLs (products/services/etc.) that match how the browser reached us —
+    # respects X-Forwarded-Proto/Host via uvicorn's proxy_headers, so prod
+    # behind nginx emits https:// automatically without any hardcoded host.
+    base_url = str(request.base_url).rstrip("/")
+    set_public_base_url(base_url or None)
+
     request_id = str(uuid4())
     started_at = time.perf_counter()
     body = b""

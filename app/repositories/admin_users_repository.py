@@ -1,6 +1,6 @@
 from uuid import UUID
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import delete, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -85,18 +85,33 @@ async def list_profiles(
 
 
 async def replace_roles(db: AsyncSession, user_id: UUID, roles: list[AppRoleEnum]) -> None:
-    result = await db.execute(select(UserRoleModel).where(UserRoleModel.user_id == user_id))
-    for row in result.scalars().all():
-        await db.delete(row)
-    for role in roles:
+    # Bulk DELETE + explicit flush so the old rows are actually gone from the
+    # DB before we queue the INSERTs. Without the flush, SQLAlchemy's autoflush
+    # ordering can issue the INSERT first and violate the (user_id, role)
+    # unique constraint whenever the new set overlaps with the existing one
+    # (e.g. keeping the same "customer" role on update).
+    await db.execute(delete(UserRoleModel).where(UserRoleModel.user_id == user_id))
+    await db.flush()
+    # Dedupe the incoming roles to survive a caller sending duplicates.
+    for role in list(dict.fromkeys(roles)):
         db.add(UserRoleModel(user_id=user_id, role=role))
 
 
 async def replace_permissions(db: AsyncSession, user_id: UUID, permissions: list[dict]) -> None:
-    result = await db.execute(select(UserScreenPermissionModel).where(UserScreenPermissionModel.user_id == user_id))
-    for row in result.scalars().all():
-        await db.delete(row)
+    # Same flush-first pattern as replace_roles — the (user_id, screen) unique
+    # constraint would otherwise trip when a permission carries over unchanged.
+    await db.execute(
+        delete(UserScreenPermissionModel).where(UserScreenPermissionModel.user_id == user_id)
+    )
+    await db.flush()
+    # Dedupe by screen so a duplicated screen entry in the payload can't fire
+    # the same unique-violation on insert.
+    seen: set[str] = set()
     for permission in permissions:
+        screen_key = str(permission.get("screen"))
+        if screen_key in seen:
+            continue
+        seen.add(screen_key)
         db.add(UserScreenPermissionModel(user_id=user_id, **permission))
 
 

@@ -16,7 +16,7 @@ public_router = APIRouter(prefix="/reach-us", tags=["reach-us"])
 
 @admin_router.get(
     "/reach-us",
-    dependencies=[Depends(require_permission(AppScreenEnum.settings, "read"))],
+    dependencies=[Depends(require_permission(AppScreenEnum.reach_us, "read"))],
 )
 async def get_admin_reach_us(db: AsyncSession = Depends(get_db)) -> dict:
     return success_response("Reach Us fetched successfully", await reach_us_service.get_reach_us(db))
@@ -24,7 +24,7 @@ async def get_admin_reach_us(db: AsyncSession = Depends(get_db)) -> dict:
 
 @admin_router.put(
     "/reach-us",
-    dependencies=[Depends(require_permission(AppScreenEnum.settings, "write"))],
+    dependencies=[Depends(require_permission(AppScreenEnum.reach_us, "write"))],
 )
 async def update_reach_us(payload: ReachUsUpdate, db: AsyncSession = Depends(get_db)) -> dict:
     return success_response("Reach Us updated successfully", await reach_us_service.update_reach_us(db, payload))

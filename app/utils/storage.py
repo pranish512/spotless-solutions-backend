@@ -15,8 +15,8 @@ from uuid import uuid4
 
 from fastapi import HTTPException, UploadFile, status
 
-from app.core.config import get_config
 from app.core.logger import logger
+from app.utils.request_context import get_public_base_url
 
 
 BASE_DIR = Path(__file__).resolve().parents[2]  # spotless-solutions-backend/
@@ -95,17 +95,22 @@ def delete_upload(rel_path: str | None) -> None:
 
 
 def get_public_url(rel_path: str | None) -> str | None:
-    """Convert a stored path into a browser-loadable URL.
+    """Convert a stored path into a fully-qualified browser-loadable URL.
 
-    External URLs (http/https) and inline base64 data URLs are returned as-is.
-    Local relative paths are prefixed with the configured app origin.
+    Absolute URL is built from the current request's origin (scheme + host)
+    which was captured by middleware, so:
+      * localhost dev over HTTP  →  http://localhost:8000/attachment/…
+      * prod behind nginx on TLS →  https://your-domain/attachment/…
+    When called outside a request (background jobs, tests), returns an
+    origin-less path — the frontend can resolve that against its own origin.
+
+    Legacy stored values (already-qualified http/https URLs and inline base64
+    data URLs) pass through unchanged, so pre-migration rows keep rendering.
     """
     if not rel_path:
         return None
     if rel_path.startswith(("http://", "https://", "data:")):
         return rel_path
-    config = get_config()
-    host = config.app_host
-    port = config.app_port
-    origin = f"http://{host}:{port}"
-    return f"{origin}/{rel_path.lstrip('/')}"
+    path = f"/{rel_path.lstrip('/')}"
+    base = get_public_base_url()
+    return f"{base}{path}" if base else path
